@@ -11,7 +11,6 @@ use tokenizers_kytea::KyTeaStreamBuilder;
 use tokenizers_kytea::TagOrder;
 use tokenizers_kytea::{KyTea, Noop, Selected};
 
-use std::ffi::CString;
 use std::path::Path;
 
 /// Represents which tags and in what order should be printed.
@@ -98,14 +97,11 @@ fn run_dispatched_sync(
 
 /// Initializes the [KyTea model](tokenizers_kytea::sys::KyTea) and reads the model.
 pub fn tokenizer<O: TagOrder>(model: &Path, ord: O) -> Result<KyTea<O>, Error> {
-    use tokenizers_kytea::sys::ModelFormat;
-
-    let model =
-        CString::new(model.as_os_str().as_encoded_bytes()).map_err(Error::KyTeaModelPath)?;
     let mut tok = KyTea::new(ord);
     tok.model()
-        .read_model(&model, ModelFormat::Unknown)
+        .read_model(model)
         .map_err(Error::KyTeaModelRead)?;
+
     Ok(tok)
 }
 

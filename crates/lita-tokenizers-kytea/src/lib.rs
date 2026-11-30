@@ -1,14 +1,12 @@
-//! The implementation of [`lita-tokenizers-core`](`tokenizers_core`) for [`kytea-sys`](`kytea_sys`).
+//! The implementation of [`lita-tokenizers-core`](`tokenizers_core`) for [`kytea-rs`](`kytea_rs`).
 //!
 //! Note that this is very the fundamental and low-level APIs: in most cases you shold prefer the `lita-tokenizers` crate instead.
 
 use tokenizers_core::delim;
 use tokenizers_core::{Tag, Token, TokenPosition, TokenStream, TokenStreamBuilder, Tokenizer};
 
-pub use kytea_sys as sys;
-use kytea_sys::DebugLevel;
-use kytea_sys::TrainConfigError;
-use kytea_sys::{CorpusFormat, KyTea as Model, StringStream};
+pub use kytea_rs as sys;
+use kytea_rs::{CorpusFormat, DebugLevel, KyTea as Model, Tokenizer as ModelTokenizer};
 
 use escaped_delimiter::Cursor as EscapedCursor;
 use escaped_delimiter::CursorPosition;
@@ -19,35 +17,26 @@ use std::fmt;
 use std::io::Error as IoError;
 use std::iter::Peekable;
 use std::slice::Iter as SliceIter;
-use std::str::Lines;
+use std::str::{Lines, Utf8Error};
 
 #[derive(Debug)]
 pub enum Error {
-    InvalidConfig(TrainConfigError),
+    InvalidConfig(ConfigError),
     Predict(IoError),
-    InvalidUtf8Output(String),
+    InvalidUtf8Output(Utf8Error),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfig(TrainConfigError::DoNothing) => {
-                write!(
-                    f,
-                    "invalid config: neither word segmentation nor tag prediction are enabled"
-                )
-            }
-            Self::InvalidConfig(TrainConfigError::RawWithoutWordSegmentation) => {
-                write!(f, "invalid config: word segmentation is disabled")
-            }
-            Self::InvalidConfig(TrainConfigError::NoWordSegmentationModel) => {
-                write!(f, "invalid config: no model has been loaded")
+            Self::InvalidConfig(e) => {
+                write!(f, "invalid config: {e}")
             }
             Self::Predict(e) => {
                 write!(f, "error on prediction: {e}")
             }
             Self::InvalidUtf8Output(e) => {
-                write!(f, "output is invalid UTF-8: {e:?}")
+                write!(f, "output is invalid UTF-8: {e}")
             }
         }
     }
@@ -56,11 +45,33 @@ impl fmt::Display for Error {
 impl StdError for Error {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
+            Self::InvalidConfig(e) => Some(e),
             Self::Predict(e) => Some(e),
-            _ => None,
+            Self::InvalidUtf8Output(e) => Some(e),
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigError {
+    NoAnalysis,
+    WordSegmentationDisabled,
+    MissingSegmentationModel,
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let message = match self {
+            Self::NoAnalysis => "neither word segmentation nor tag prediction are enabled",
+            Self::WordSegmentationDisabled => "word segmentation is disabled",
+            Self::MissingSegmentationModel => "no model has been loaded",
+        };
+
+        f.write_str(message)
+    }
+}
+
+impl StdError for ConfigError {}
 
 pub struct KyTea<O = Noop> {
     model: Model,
@@ -70,7 +81,7 @@ pub struct KyTea<O = Noop> {
 impl<O> KyTea<O> {
     pub fn new(ord: O) -> Self {
         Self {
-            model: Model::new(),
+            model: Model::default(),
             ord,
         }
     }
@@ -88,26 +99,37 @@ impl<O: TagOrder> Tokenizer for KyTea<O> {
     type Error = Error;
 
     fn builder<'t>(&'t mut self) -> Result<Self::StreamBuilder<'t>, Self::Error> {
-        self.model
-            .config()
-            .set_debug(DebugLevel::Silent)
-            .set_training(false)
-            .set_word_bound(delim::TOKEN_CSTR)
-            .set_tag_bound(delim::TAG_CSTR)
-            .set_escape(delim::ESCAPE_CSTR)
-            // elem bound will be escaped too, so we have to redirect to delim::*
-            .set_elem_bound(delim::TOKEN_CSTR)
-            .set_input_format(CorpusFormat::Raw);
+        let config = self.model.config();
+        match (config.segment, config.tag) {
+            (false, false) => return Err(Error::InvalidConfig(ConfigError::NoAnalysis)),
+            (false, true) => {
+                return Err(Error::InvalidConfig(ConfigError::WordSegmentationDisabled));
+            }
+            (true, _) if self.model.segmenter().is_none() => {
+                return Err(Error::InvalidConfig(ConfigError::MissingSegmentationModel));
+            }
+            (true, _) => {}
+        }
+
+        let config = self.model.config_mut();
+        config.debug = DebugLevel::SILENT;
+        config.word_boundary = vec![delim::TOKEN];
+        config.tag_boundary = vec![delim::TAG];
+        config.escape = vec![delim::ESCAPE];
+        // elem bound will be escaped too, so we have to redirect to delim::*
+        config.candidate_boundary = vec![delim::TOKEN];
+        config.input_format = CorpusFormat::Raw;
+        config.set_output_format(CorpusFormat::Full);
 
         Ok(KyTeaStreamBuilder {
-            model: &mut self.model,
+            tokenizer: self.model.tokenizer(),
             ord: &self.ord,
         })
     }
 }
 
 pub struct KyTeaStreamBuilder<'t, O = Noop> {
-    model: &'t mut Model,
+    tokenizer: ModelTokenizer<'t>,
     ord: &'t O,
 }
 
@@ -119,36 +141,23 @@ impl<'a, O: TagOrder> TokenStreamBuilder for KyTeaStreamBuilder<'a, O> {
     type Error = Error;
 
     fn tokenize<'t, 's>(&'t mut self, input: &'s str) -> Result<Self::Output<'t, 's>, Self::Error> {
-        let mut input_stream = StringStream::new();
-        input_stream.push(input);
-        if !input.ends_with('\n') {
-            input_stream.push("\n");
-        }
+        let mut output = Vec::new();
+        self.tokenizer
+            .analyze_corpus(&mut input.as_bytes(), &mut output)
+            .map_err(Error::Predict)?;
 
-        let mut output = StringStream::new();
+        let output =
+            String::from_utf8(output).map_err(|e| Error::InvalidUtf8Output(e.utf8_error()))?;
 
-        let mut ctx = self
-            .model
-            .context(&mut input_stream, &mut output)
-            .map_err(Error::InvalidConfig)?;
-        while ctx.predict().map_err(Error::Predict)?.is_continue() {}
-
-        let bytes = output.as_bytes();
-        if simdutf8::basic::from_utf8(bytes).is_ok() {
-            Ok(KyTeaStream {
-                output,
-                ord: self.ord,
-            })
-        } else {
-            Err(Error::InvalidUtf8Output(
-                String::from_utf8_lossy(bytes).into_owned(),
-            ))
-        }
+        Ok(KyTeaStream {
+            output,
+            ord: self.ord,
+        })
     }
 }
 
 pub struct KyTeaStream<'t, O = Noop> {
-    output: StringStream,
+    output: String,
     ord: &'t O,
 }
 
@@ -163,9 +172,7 @@ impl<'t, O: TagOrder> TokenStream for KyTeaStream<'t, O> {
         Self: 'o;
 
     fn tokens<'o>(&'o self) -> Self::IntoIter<'o> {
-        // SAFETY: validated in `KyTeaStreamBuilder::tokenize()`
-        let output = unsafe { std::str::from_utf8_unchecked(self.output.as_bytes()) };
-        let mut lines = output.lines();
+        let mut lines = self.output.lines();
 
         let curr_line = first_non_whitespace_line(&mut lines)
             .map(|s| escaped_delimiter::iter(s.as_bytes(), delim::TOKEN, delim::ESCAPE).peekable());

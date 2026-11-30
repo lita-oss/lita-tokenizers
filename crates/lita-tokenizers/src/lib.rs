@@ -4,9 +4,8 @@
 //!
 //! This crate gives you a set of tokenizer-agnostic APIs in [`common`],
 //! along with tokenier-specific entrypoints in [`kytea`], [`mecab`], [`spacy`], and [`whitespace`].
-//! These tokenizers can be opt-out via feature flags `kytea`/`mecab`/`spacy` because they depends on the
-//! C++ bindings `kytea-sys`/`mecab-sys` and the Python bindings `spacy-sys` respectively,
-//! hence requiring the complex build-time environment.
+//! These tokenizers can be opt-out via feature flags `kytea`/`mecab`/`spacy`, which enable
+//! `kytea-rs`, the C++ bindings `mecab-sys`, and the Python bindings `spacy-sys` respectively.
 //!
 //! # Async runtime
 //!
@@ -23,8 +22,8 @@
 //! - `mecab`: When enabled, we offer the rich APIs for [MeCab](mecab_core) tokenier.
 //! - `spacy`: When enabled, we offer the rich APIs for [spaCy](spacy_core) tokenier.
 //!
-//! If you enable the C/C++/Python-related features, `kytea`, `mecab`, or `spacy`, you may need the additional
-//! build-time requirements. Check the documentation of the `kytea-sys`, `mecab-sys`, and `spacy-sys` crates.
+//! If you enable `mecab` or `spacy`, you may need the additional
+//! build-time requirements. Check the documentation of the `mecab-sys` and `spacy-sys` crates.
 
 mod error;
 pub use error::Error;
