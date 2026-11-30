@@ -977,7 +977,7 @@ dependencies = [
 
 [[package]]
 name = "lita-tokenizers-spacy"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lita-tokenizers-core",
  "spacy-sys",
