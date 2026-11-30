@@ -2,7 +2,7 @@
 name = "lita-tokenizers-kytea"
 version = "0.1.2"
 
-description = "The implementation of lita-tokenizers-core for kytea-sys."
+description = "The implementation of lita-tokenizers-core for kytea-rs."
 
 edition.workspace = true
 authors.workspace = true
@@ -13,7 +13,7 @@ homepage.workspace = true
 [dependencies]
 tokenizers-core.workspace = true
 tokenizers-utils = { workspace = true, features = ["str"] }
-kytea-sys.workspace = true
 
 escaped-delimiter.workspace = true
-simdutf8.workspace = true
+
+kytea-rs = { version = "0.1.1" }

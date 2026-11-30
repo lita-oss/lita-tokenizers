@@ -2,7 +2,7 @@ use tokenizers_utils::UnknownEncoding;
 use tokenizers_utils::fs::FsError;
 
 use std::error::Error as StdError;
-#[cfg(any(feature = "kytea", feature = "mecab"))]
+#[cfg(feature = "mecab")]
 use std::ffi::NulError;
 use std::fmt;
 use std::io::Error as IoError;
@@ -30,9 +30,6 @@ pub enum Error {
     #[cfg(feature = "kytea")]
     /// KyTea tokenization fails.
     KyTea(KyTeaError),
-    #[cfg(feature = "kytea")]
-    /// Model path is invalid as [C string](std::ffi::CString::new()).
-    KyTeaModelPath(NulError),
     /// Could not read the KyTea model.
     #[cfg(feature = "kytea")]
     KyTeaModelRead(IoError),
@@ -65,8 +62,6 @@ impl fmt::Display for Error {
             #[cfg(feature = "kytea")]
             Self::KyTea(e) => write!(f, "KyTea failed: {e}"),
             #[cfg(feature = "kytea")]
-            Self::KyTeaModelPath(e) => write!(f, "KyTea model path is an invalid string: {e}"),
-            #[cfg(feature = "kytea")]
             Self::KyTeaModelRead(e) => write!(f, "could not read the KyTea model: {e}"),
 
             #[cfg(feature = "mecab")]
@@ -93,8 +88,6 @@ impl StdError for Error {
             Self::Fs(e) => Some(e),
             #[cfg(feature = "kytea")]
             Self::KyTea(e) => Some(e),
-            #[cfg(feature = "kytea")]
-            Self::KyTeaModelPath(e) => Some(e),
             #[cfg(feature = "kytea")]
             Self::KyTeaModelRead(e) => Some(e),
             #[cfg(feature = "mecab")]

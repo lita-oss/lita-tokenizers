@@ -10,7 +10,6 @@ repository = "https://github.com/lita-oss/lita-tokenizers"
 homepage = "https://github.com/lita-oss/lita-tokenizers"
 
 [workspace.dependencies]
-kytea-sys = { path = "./crates/kytea-sys", version = "0.2.7" }
 mecab-sys = { path = "./crates/mecab-sys", version = "0.1.2" }
 spacy-sys = { path = "./crates/spacy-sys", version = "0.1.0", default-features = false }
 
@@ -27,7 +26,6 @@ pyo3 = { version = "0.30", default-features = false, features = ["auto-initializ
 
 escaped-delimiter = "0.2"
 memchr = "2.8"
-simdutf8 = "0.1"
 
 async-fs = "2.2"
 futures-executor = "0.3"
