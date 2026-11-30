@@ -1,6 +1,6 @@
 [package]
 name = "kytea-sys"
-version = "0.2.7"
+version = "0.2.8"
 
 description = "FFI binding and safe wrappers of KyTea"
 

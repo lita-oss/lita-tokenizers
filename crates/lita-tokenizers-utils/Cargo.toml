@@ -1,6 +1,6 @@
 [package]
 name = "lita-tokenizers-utils"
-version = "0.1.1"
+version = "0.1.2"
 
 description = "Exposes the high-level APIs of lita-tokenizers-core."
 
