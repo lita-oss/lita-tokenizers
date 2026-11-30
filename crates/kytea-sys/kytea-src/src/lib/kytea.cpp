@@ -1072,7 +1072,7 @@ void Kytea::calculateTags(KyteaSentence & sent, int lev) {
                 if(useSelf) {
                     look->addSelfWeights(charStr.substr(startPos,finPos-startPos), scores, 0);
                     look->addSelfWeights(typeStr.substr(startPos,finPos-startPos), scores, 1);
-                    look->addTagDictWeights(getDictionaryMatches(charStr.substr(startPos,finPos-startPos), 0), scores);
+                    look->addTagDictWeights(getDictionaryMatches(charStr.substr(startPos,finPos-startPos), lev), scores);
                 }
                 for(int j = 0; j < (int)scores.size(); j++) 
                     scores[j] += look->getBias(j);
