@@ -1,6 +1,6 @@
 [package]
 name = "mecab-sys"
-version = "0.1.2"
+version = "0.1.3"
 
 description = "FFI binding and safe wrappers of MeCab"
 
