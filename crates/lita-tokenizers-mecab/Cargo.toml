@@ -1,6 +1,6 @@
 [package]
 name = "lita-tokenizers-mecab"
-version = "0.1.2"
+version = "0.1.3"
 
 description = "The implementation of lita-tokenizers-core for mecab-sys."
 
