@@ -7,7 +7,6 @@ edition = "2024"
 authors = ["Masato Nakata <masaton@naughie.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/lita-oss/lita-tokenizers"
-homepage = "https://github.com/lita-oss/lita-tokenizers"
 
 [workspace.dependencies]
 mecab-sys = { path = "./crates/mecab-sys", version = "0.1.3" }
